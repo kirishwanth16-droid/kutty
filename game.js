@@ -32,6 +32,14 @@
     conveyorOffset: 0,
     mirrorAngle: 0,
     rheostatLevel: 0.62,
+    rheostatEnabled: true,
+    conveyorRunning: true,
+    conveyorDirection: 1,
+    sluiceOpenLevels: [0.65, 0.45, 0.8],
+    selectedSluice: 0,
+    hoverTarget: null,
+    feedbackText: "",
+    feedbackTimer: 0,
     raindrops: [],
     clouds: [],
   };
@@ -92,11 +100,20 @@
     }
   }
 
+  function showFeedback(message) {
+    state.feedbackText = message;
+    state.feedbackTimer = 2.0;
+  }
+
   function update(dt) {
     state.windPhase += dt * 1.8;
-    state.conveyorOffset = (state.conveyorOffset + dt * 42) % 24;
+    if (state.conveyorRunning) {
+      state.conveyorOffset = (state.conveyorOffset + dt * 42 * state.conveyorDirection + 24) % 24;
+    }
     state.mirrorAngle += dt * 0.9;
-    state.rheostatLevel = 0.5 + 0.32 * Math.sin(state.windPhase * 0.45);
+    if (state.feedbackTimer > 0) {
+      state.feedbackTimer = Math.max(0, state.feedbackTimer - dt);
+    }
 
     for (const cloud of state.clouds) {
       cloud.x += cloud.speed * dt;
@@ -246,17 +263,25 @@
 
   function drawSluiceGates() {
     const gates = [
-      { x: 155, y: 310, open: 0.65 },
-      { x: 465, y: 358, open: 0.45 },
-      { x: 750, y: 412, open: 0.8 },
+      { x: 155, y: 310, open: state.sluiceOpenLevels[0] },
+      { x: 465, y: 358, open: state.sluiceOpenLevels[1] },
+      { x: 750, y: 412, open: state.sluiceOpenLevels[2] },
     ];
 
-    for (const gate of gates) {
+    gates.forEach((gate, index) => {
+      const isHovered = state.hoverTarget && state.hoverTarget.type === "sluice" && state.hoverTarget.index === index;
+
       // Timber frame posts
       ctx.fillStyle = "#6b4226";
       ctx.fillRect(gate.x - 16, gate.y - 26, 6, 38);
       ctx.fillRect(gate.x + 10, gate.y - 26, 6, 38);
       ctx.fillRect(gate.x - 18, gate.y - 30, 36, 7);
+
+      if (isHovered || state.selectedSluice === index) {
+        ctx.strokeStyle = isHovered ? "#fef08a" : "rgba(104, 211, 145, 0.7)";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(gate.x - 20, gate.y - 33, 40, 48);
+      }
 
       // Movable metal sluice plate
       const lift = gate.open * 16;
@@ -271,7 +296,7 @@
       ctx.beginPath();
       ctx.arc(gate.x, gate.y - 26, 3.5, 0, Math.PI * 2);
       ctx.fill();
-    }
+    });
   }
 
   function drawConveyorBelts() {
@@ -280,12 +305,20 @@
       { x: 565, y: 399, w: 120, h: 14 },
     ];
 
-    for (const belt of belts) {
+    belts.forEach((belt, index) => {
+      const isHovered = state.hoverTarget && state.hoverTarget.type === "conveyor" && state.hoverTarget.index === index;
+
       // Belt body
       ctx.fillStyle = "#2d3748";
       ctx.beginPath();
       ctx.roundRect(belt.x, belt.y, belt.w, belt.h, 7);
       ctx.fill();
+
+      if (isHovered) {
+        ctx.strokeStyle = "#fef08a";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
 
       // Moving slats
       ctx.fillStyle = "#ecc94b";
@@ -299,7 +332,7 @@
       ctx.arc(belt.x + 7, belt.y + belt.h / 2, 5, 0, Math.PI * 2);
       ctx.arc(belt.x + belt.w - 7, belt.y + belt.h / 2, 5, 0, Math.PI * 2);
       ctx.fill();
-    }
+    });
   }
 
   function drawRheostatMechanisms() {
@@ -308,12 +341,14 @@
       { x: 860, y: 335 },
     ];
 
-    for (const unit of units) {
+    units.forEach((unit, index) => {
+      const isHovered = state.hoverTarget && state.hoverTarget.type === "rheostat" && state.hoverTarget.index === index;
+
       // Housing
       ctx.fillStyle = "#1a202c";
       ctx.fillRect(unit.x - 24, unit.y - 22, 48, 44);
-      ctx.strokeStyle = "#ed8936";
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = isHovered ? "#fef08a" : "#ed8936";
+      ctx.lineWidth = isHovered ? 3 : 2;
       ctx.strokeRect(unit.x - 24, unit.y - 22, 48, 44);
 
       // Resistor coil
@@ -334,11 +369,11 @@
       ctx.fillRect(wiperX - 3, unit.y - 14, 6, 28);
 
       // Power indicator
-      ctx.fillStyle = "#48bb78";
+      ctx.fillStyle = state.rheostatEnabled ? "#48bb78" : "#718096";
       ctx.beginPath();
       ctx.arc(unit.x + 15, unit.y - 14, 3.5, 0, Math.PI * 2);
       ctx.fill();
-    }
+    });
   }
 
   function drawRotatingMirrors() {
@@ -394,11 +429,29 @@
     }
 
     if (state.mode === GameState.PLAYING) {
-      ctx.fillStyle = "rgba(12, 24, 20, 0.55)";
-      ctx.fillRect(18, 16, 250, 44);
+      ctx.fillStyle = "rgba(12, 24, 20, 0.65)";
+      ctx.fillRect(18, 16, 330, 56);
       ctx.fillStyle = "#e8f3ec";
-      ctx.font = "600 15px Segoe UI, sans-serif";
-      ctx.fillText(`Sector ${state.selectedLevel} • Time: ${state.elapsed.toFixed(1)}s`, 32, 43);
+      ctx.font = "600 14px Segoe UI, sans-serif";
+      ctx.fillText(`Sector ${state.selectedLevel} • Time: ${state.elapsed.toFixed(1)}s`, 30, 38);
+      ctx.fillStyle = "#9eb7a8";
+      ctx.font = "500 13px Segoe UI, sans-serif";
+      const resPct = Math.round(state.rheostatLevel * 100);
+      const convState = state.conveyorRunning ? (state.conveyorDirection > 0 ? "FWD" : "REV") : "STOP";
+      ctx.fillText(`Rheostat: ${state.rheostatEnabled ? "ON" : "OFF"} (${resPct}%) • Conveyor: ${convState}`, 30, 59);
+
+      if (state.feedbackTimer > 0 && state.feedbackText) {
+        ctx.fillStyle = "rgba(16, 31, 26, 0.85)";
+        ctx.fillRect(BASE_WIDTH / 2 - 170, 18, 340, 34);
+        ctx.strokeStyle = "rgba(104, 211, 145, 0.6)";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(BASE_WIDTH / 2 - 170, 18, 340, 34);
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#fef08a";
+        ctx.font = "600 14px Segoe UI, sans-serif";
+        ctx.fillText(state.feedbackText, BASE_WIDTH / 2, 40);
+        ctx.textAlign = "left";
+      }
       return;
     }
 
@@ -449,6 +502,87 @@
     requestAnimationFrame(gameLoop);
   }
 
+  function getCanvasCoords(event) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((event.clientX - rect.left) / rect.width) * BASE_WIDTH,
+      y: ((event.clientY - rect.top) / rect.height) * BASE_HEIGHT,
+    };
+  }
+
+  function hitTestInteractive(x, y) {
+    const rheostats = [
+      { x: 64, y: 382 },
+      { x: 860, y: 335 },
+    ];
+    for (let i = 0; i < rheostats.length; i++) {
+      const r = rheostats[i];
+      if (x >= r.x - 24 && x <= r.x + 24 && y >= r.y - 22 && y <= r.y + 22) {
+        return { type: "rheostat", index: i };
+      }
+    }
+
+    const sluices = [
+      { x: 155, y: 310 },
+      { x: 465, y: 358 },
+      { x: 750, y: 412 },
+    ];
+    for (let i = 0; i < sluices.length; i++) {
+      const s = sluices[i];
+      if (x >= s.x - 20 && x <= s.x + 20 && y >= s.y - 32 && y <= s.y + 15) {
+        return { type: "sluice", index: i };
+      }
+    }
+
+    const belts = [
+      { x: 255, y: 345, w: 120, h: 14 },
+      { x: 565, y: 399, w: 120, h: 14 },
+    ];
+    for (let i = 0; i < belts.length; i++) {
+      const b = belts[i];
+      if (x >= b.x && x <= b.x + b.w && y >= b.y - 6 && y <= b.y + b.h + 6) {
+        return { type: "conveyor", index: i };
+      }
+    }
+
+    return null;
+  }
+
+  function handleCanvasMouseMove(event) {
+    if (state.mode !== GameState.PLAYING) {
+      state.hoverTarget = null;
+      canvas.style.cursor = "default";
+      return;
+    }
+    const pos = getCanvasCoords(event);
+    state.hoverTarget = hitTestInteractive(pos.x, pos.y);
+    canvas.style.cursor = state.hoverTarget ? "pointer" : "default";
+  }
+
+  function handleCanvasClick(event) {
+    if (state.mode !== GameState.PLAYING) {
+      return;
+    }
+    const pos = getCanvasCoords(event);
+    const hit = hitTestInteractive(pos.x, pos.y);
+    if (!hit) {
+      return;
+    }
+
+    if (hit.type === "rheostat") {
+      state.rheostatEnabled = !state.rheostatEnabled;
+      showFeedback(`Rheostat Switch ${state.rheostatEnabled ? "ON" : "OFF"}`);
+    } else if (hit.type === "sluice") {
+      state.selectedSluice = hit.index;
+      const next = (state.sluiceOpenLevels[hit.index] + 0.25) % 1.05;
+      state.sluiceOpenLevels[hit.index] = Number(Math.min(1, next).toFixed(2));
+      showFeedback(`Sluice Gate ${hit.index + 1}: ${Math.round(state.sluiceOpenLevels[hit.index] * 100)}% Open`);
+    } else if (hit.type === "conveyor") {
+      state.conveyorRunning = !state.conveyorRunning;
+      showFeedback(`Conveyor ${state.conveyorRunning ? "Started" : "Stopped"}`);
+    }
+  }
+
   function handleKeyDown(event) {
     if (event.code === "Space" || event.code === "Enter") {
       event.preventDefault();
@@ -461,6 +595,24 @@
       togglePause();
     } else if (event.code === "KeyR" && state.mode !== GameState.MENU) {
       startGame();
+    } else if (state.mode === GameState.PLAYING) {
+      if (event.code === "ArrowRight" || event.code === "ArrowUp") {
+        event.preventDefault();
+        state.rheostatLevel = Math.min(1, Number((state.rheostatLevel + 0.08).toFixed(2)));
+        showFeedback(`Rheostat Resistance: ${Math.round(state.rheostatLevel * 100)}%`);
+      } else if (event.code === "ArrowLeft" || event.code === "ArrowDown") {
+        event.preventDefault();
+        state.rheostatLevel = Math.max(0, Number((state.rheostatLevel - 0.08).toFixed(2)));
+        showFeedback(`Rheostat Resistance: ${Math.round(state.rheostatLevel * 100)}%`);
+      } else if (event.code === "KeyC") {
+        state.conveyorDirection *= -1;
+        state.conveyorRunning = true;
+        showFeedback(`Conveyor Direction: ${state.conveyorDirection > 0 ? "Forward" : "Reverse"}`);
+      } else if (event.code === "KeyS") {
+        const idx = state.selectedSluice;
+        state.sluiceOpenLevels[idx] = state.sluiceOpenLevels[idx] > 0.5 ? 0.2 : 0.85;
+        showFeedback(`Sluice Gate ${idx + 1}: ${Math.round(state.sluiceOpenLevels[idx] * 100)}% Open`);
+      }
     }
   }
 
@@ -485,6 +637,8 @@
 
   pauseBtn.addEventListener("click", togglePause);
   restartBtn.addEventListener("click", startGame);
+  canvas.addEventListener("mousemove", handleCanvasMouseMove);
+  canvas.addEventListener("click", handleCanvasClick);
   window.addEventListener("keydown", handleKeyDown);
   window.addEventListener("resize", resizeCanvas);
 
