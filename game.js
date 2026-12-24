@@ -14,9 +14,18 @@
   const stateLabel = document.getElementById("state-label");
   const pauseBtn = document.getElementById("pause-btn");
   const restartBtn = document.getElementById("restart-btn");
+  const mainMenu = document.getElementById("main-menu");
+  const menuPlayBtn = document.getElementById("menu-play-btn");
+  const menuLevelsBtn = document.getElementById("menu-levels-btn");
+  const menuInstructionsBtn = document.getElementById("menu-instructions-btn");
+  const menuRestartBtn = document.getElementById("menu-restart-btn");
+  const levelsPanel = document.getElementById("menu-panel-levels");
+  const instructionsPanel = document.getElementById("menu-panel-instructions");
+  const levelChips = document.querySelectorAll(".level-chip");
 
   const state = {
     mode: GameState.MENU,
+    selectedLevel: 1,
     elapsed: 0,
     lastTimestamp: 0,
     windPhase: 0,
@@ -51,16 +60,25 @@
     state.mode = nextMode;
     stateLabel.textContent = nextMode;
 
+    const isMenu = nextMode === GameState.MENU;
     const isPlaying = nextMode === GameState.PLAYING;
     const isPaused = nextMode === GameState.PAUSED;
+    mainMenu.classList.toggle("hidden", !isMenu);
     pauseBtn.disabled = !(isPlaying || isPaused);
     pauseBtn.textContent = isPaused ? "Resume" : "Pause";
-    restartBtn.disabled = nextMode === GameState.MENU;
+    restartBtn.disabled = isMenu;
   }
 
   function startGame() {
     state.elapsed = 0;
     setGameState(GameState.PLAYING);
+  }
+
+  function resetToMenu() {
+    state.elapsed = 0;
+    levelsPanel.classList.add("hidden");
+    instructionsPanel.classList.add("hidden");
+    setGameState(GameState.MENU);
   }
 
   function togglePause() {
@@ -193,12 +211,16 @@
   }
 
   function drawOverlay() {
+    if (state.mode === GameState.MENU) {
+      return;
+    }
+
     if (state.mode === GameState.PLAYING) {
       ctx.fillStyle = "rgba(12, 24, 20, 0.55)";
-      ctx.fillRect(18, 16, 210, 44);
+      ctx.fillRect(18, 16, 250, 44);
       ctx.fillStyle = "#e8f3ec";
       ctx.font = "600 15px Segoe UI, sans-serif";
-      ctx.fillText(`Monsoon Time: ${state.elapsed.toFixed(1)}s`, 32, 43);
+      ctx.fillText(`Sector ${state.selectedLevel} • Time: ${state.elapsed.toFixed(1)}s`, 32, 43);
       return;
     }
 
@@ -209,12 +231,7 @@
     ctx.fillStyle = "#e8f3ec";
     ctx.font = "700 36px Segoe UI, sans-serif";
 
-    if (state.mode === GameState.MENU) {
-      ctx.fillText("G1050 Monsoon Rheostat", BASE_WIDTH / 2, BASE_HEIGHT / 2 - 24);
-      ctx.fillStyle = "#9eb7a8";
-      ctx.font = "500 18px Segoe UI, sans-serif";
-      ctx.fillText("Press Space, Enter, or Click to Start", BASE_WIDTH / 2, BASE_HEIGHT / 2 + 18);
-    } else if (state.mode === GameState.PAUSED) {
+    if (state.mode === GameState.PAUSED) {
       ctx.fillText("Paused", BASE_WIDTH / 2, BASE_HEIGHT / 2 - 16);
       ctx.fillStyle = "#9eb7a8";
       ctx.font = "500 18px Segoe UI, sans-serif";
@@ -264,10 +281,23 @@
     }
   }
 
-  canvas.addEventListener("click", () => {
-    if (state.mode === GameState.MENU) {
-      startGame();
-    }
+  menuPlayBtn.addEventListener("click", startGame);
+  menuLevelsBtn.addEventListener("click", () => {
+    instructionsPanel.classList.add("hidden");
+    levelsPanel.classList.toggle("hidden");
+  });
+  menuInstructionsBtn.addEventListener("click", () => {
+    levelsPanel.classList.add("hidden");
+    instructionsPanel.classList.toggle("hidden");
+  });
+  menuRestartBtn.addEventListener("click", resetToMenu);
+
+  levelChips.forEach((chip) => {
+    chip.addEventListener("click", () => {
+      levelChips.forEach((item) => item.classList.remove("active"));
+      chip.classList.add("active");
+      state.selectedLevel = Number(chip.dataset.level) || 1;
+    });
   });
 
   pauseBtn.addEventListener("click", togglePause);
