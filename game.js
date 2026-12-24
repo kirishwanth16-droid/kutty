@@ -29,6 +29,9 @@
     elapsed: 0,
     lastTimestamp: 0,
     windPhase: 0,
+    conveyorOffset: 0,
+    mirrorAngle: 0,
+    rheostatLevel: 0.62,
     raindrops: [],
     clouds: [],
   };
@@ -91,6 +94,9 @@
 
   function update(dt) {
     state.windPhase += dt * 1.8;
+    state.conveyorOffset = (state.conveyorOffset + dt * 42) % 24;
+    state.mirrorAngle += dt * 0.9;
+    state.rheostatLevel = 0.5 + 0.32 * Math.sin(state.windPhase * 0.45);
 
     for (const cloud of state.clouds) {
       cloud.x += cloud.speed * dt;
@@ -199,6 +205,178 @@
     });
   }
 
+  function drawWaterChannels() {
+    const channels = [
+      { x1: 120, y1: 315, x2: 215, y2: 363 },
+      { x1: 420, y1: 363, x2: 525, y2: 417 },
+      { x1: 710, y1: 417, x2: 810, y2: 477 },
+    ];
+
+    for (const ch of channels) {
+      // Stone channel walls
+      ctx.strokeStyle = "#5b6f6a";
+      ctx.lineWidth = 18;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(ch.x1, ch.y1);
+      ctx.lineTo(ch.x2, ch.y2);
+      ctx.stroke();
+
+      // Flowing turquoise water
+      ctx.strokeStyle = "#4fd1c5";
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(ch.x1, ch.y1);
+      ctx.lineTo(ch.x2, ch.y2);
+      ctx.stroke();
+
+      // Animated foam dashes
+      ctx.save();
+      ctx.strokeStyle = "rgba(230, 255, 250, 0.75)";
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([8, 12]);
+      ctx.lineDashOffset = -state.conveyorOffset * 1.4;
+      ctx.beginPath();
+      ctx.moveTo(ch.x1, ch.y1);
+      ctx.lineTo(ch.x2, ch.y2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawSluiceGates() {
+    const gates = [
+      { x: 155, y: 310, open: 0.65 },
+      { x: 465, y: 358, open: 0.45 },
+      { x: 750, y: 412, open: 0.8 },
+    ];
+
+    for (const gate of gates) {
+      // Timber frame posts
+      ctx.fillStyle = "#6b4226";
+      ctx.fillRect(gate.x - 16, gate.y - 26, 6, 38);
+      ctx.fillRect(gate.x + 10, gate.y - 26, 6, 38);
+      ctx.fillRect(gate.x - 18, gate.y - 30, 36, 7);
+
+      // Movable metal sluice plate
+      const lift = gate.open * 16;
+      ctx.fillStyle = "#d69e2e";
+      ctx.fillRect(gate.x - 10, gate.y - 16 - lift * 0.4, 20, 20);
+      ctx.strokeStyle = "#975a16";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(gate.x - 10, gate.y - 16 - lift * 0.4, 20, 20);
+
+      // Gate status light
+      ctx.fillStyle = gate.open > 0.5 ? "#68d391" : "#f6ad55";
+      ctx.beginPath();
+      ctx.arc(gate.x, gate.y - 26, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawConveyorBelts() {
+    const belts = [
+      { x: 255, y: 345, w: 120, h: 14 },
+      { x: 565, y: 399, w: 120, h: 14 },
+    ];
+
+    for (const belt of belts) {
+      // Belt body
+      ctx.fillStyle = "#2d3748";
+      ctx.beginPath();
+      ctx.roundRect(belt.x, belt.y, belt.w, belt.h, 7);
+      ctx.fill();
+
+      // Moving slats
+      ctx.fillStyle = "#ecc94b";
+      for (let sx = belt.x + 8 + (state.conveyorOffset % 16); sx < belt.x + belt.w - 8; sx += 16) {
+        ctx.fillRect(sx, belt.y + 3, 6, belt.h - 6);
+      }
+
+      // End rollers
+      ctx.fillStyle = "#a0aec0";
+      ctx.beginPath();
+      ctx.arc(belt.x + 7, belt.y + belt.h / 2, 5, 0, Math.PI * 2);
+      ctx.arc(belt.x + belt.w - 7, belt.y + belt.h / 2, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawRheostatMechanisms() {
+    const units = [
+      { x: 64, y: 382 },
+      { x: 860, y: 335 },
+    ];
+
+    for (const unit of units) {
+      // Housing
+      ctx.fillStyle = "#1a202c";
+      ctx.fillRect(unit.x - 24, unit.y - 22, 48, 44);
+      ctx.strokeStyle = "#ed8936";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(unit.x - 24, unit.y - 22, 48, 44);
+
+      // Resistor coil
+      ctx.strokeStyle = "#cbd5e0";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i <= 6; i++) {
+        const cx = unit.x - 15 + i * 5;
+        const cy = unit.y + (i % 2 === 0 ? -7 : 7);
+        if (i === 0) ctx.moveTo(cx, cy);
+        else ctx.lineTo(cx, cy);
+      }
+      ctx.stroke();
+
+      // Sliding wiper
+      const wiperX = unit.x - 15 + state.rheostatLevel * 30;
+      ctx.fillStyle = "#f56565";
+      ctx.fillRect(wiperX - 3, unit.y - 14, 6, 28);
+
+      // Power indicator
+      ctx.fillStyle = "#48bb78";
+      ctx.beginPath();
+      ctx.arc(unit.x + 15, unit.y - 14, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawRotatingMirrors() {
+    const mirrors = [
+      { x: 320, y: 280, phase: 0 },
+      { x: 635, y: 270, phase: 1.4 },
+      { x: 830, y: 445, phase: 2.6 },
+    ];
+
+    for (const m of mirrors) {
+      // Pedestal
+      ctx.fillStyle = "#4a5568";
+      ctx.fillRect(m.x - 3, m.y, 6, 24);
+      ctx.fillRect(m.x - 10, m.y + 22, 20, 5);
+
+      // Rotating reflective panel
+      ctx.save();
+      ctx.translate(m.x, m.y);
+      ctx.rotate(Math.sin(state.mirrorAngle + m.phase) * 0.65);
+
+      ctx.fillStyle = "#90cdf4";
+      ctx.fillRect(-16, -5, 32, 10);
+      ctx.strokeStyle = "#ebf8ff";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-16, -5, 32, 10);
+
+      // Subtle sunbeam glint
+      ctx.strokeStyle = "rgba(254, 240, 138, 0.35)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, -5);
+      ctx.lineTo(18, -32);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+  }
+
   function drawRain() {
     ctx.strokeStyle = "rgba(204, 232, 238, 0.35)";
     ctx.lineWidth = 1.2;
@@ -250,6 +428,11 @@
     ctx.clearRect(0, 0, BASE_WIDTH, BASE_HEIGHT);
     drawSkyAndHills();
     drawPaddyTerraces();
+    drawWaterChannels();
+    drawConveyorBelts();
+    drawSluiceGates();
+    drawRheostatMechanisms();
+    drawRotatingMirrors();
     drawRain();
     drawOverlay();
   }
