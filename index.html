@@ -22,6 +22,36 @@
 
     <div class="canvas-frame">
       <canvas id="game-canvas" width="960" height="540" aria-label="G1050 Monsoon Rheostat Game Canvas"></canvas>
+
+      <section id="main-menu" class="menu-overlay" aria-label="Main Menu">
+        <div class="menu-card">
+          <p class="menu-kicker">G1050 • HIGHLAND PADDY CONTROL</p>
+          <h2 class="menu-title">MONSOON RHEOSTAT</h2>
+          <p class="menu-subtitle">Balance terrace water flow and electrical load through shifting highland storms.</p>
+
+          <div class="menu-actions">
+            <button id="menu-play-btn" type="button" class="menu-btn primary">Play Game</button>
+            <button id="menu-levels-btn" type="button" class="menu-btn">Level Selection</button>
+            <button id="menu-instructions-btn" type="button" class="menu-btn">Instructions</button>
+            <button id="menu-restart-btn" type="button" class="menu-btn">Restart</button>
+          </div>
+
+          <div id="menu-panel-levels" class="menu-subpanel hidden">
+            <h3>Select Terrace Sector</h3>
+            <div class="level-grid">
+              <button type="button" class="level-chip active" data-level="1">1. Upper Mist</button>
+              <button type="button" class="level-chip" data-level="2">2. Ridge Weir</button>
+              <button type="button" class="level-chip" data-level="3">3. Monsoon Surge</button>
+            </div>
+          </div>
+
+          <div id="menu-panel-instructions" class="menu-subpanel hidden">
+            <h3>Instructions</h3>
+            <p>Monitor terrace water levels and adjust the rheostat to keep the hillside paddy fields irrigated without overflowing the bunds.</p>
+            <p class="hint-line">Controls: <strong>Space / Enter</strong> Start • <strong>P</strong> Pause • <strong>R</strong> Restart</p>
+          </div>
+        </div>
+      </section>
     </div>
 
     <footer class="status-bar">
