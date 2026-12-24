@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G1050 Monsoon Rheostat</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="game-shell">
+    <header class="hud-bar">
+      <div class="brand">
+        <span class="badge">G1050</span>
+        <h1>Monsoon Rheostat</h1>
+      </div>
+      <div class="hud-controls">
+        <span id="state-label" class="state-pill">MENU</span>
+        <button id="pause-btn" type="button" class="btn" disabled>Pause</button>
+        <button id="restart-btn" type="button" class="btn" disabled>Restart</button>
+      </div>
+    </header>
+
+    <div class="canvas-frame">
+      <canvas id="game-canvas" width="960" height="540" aria-label="G1050 Monsoon Rheostat Game Canvas"></canvas>
+    </div>
+
+    <footer class="status-bar">
+      <span>Space / Enter: Start or Resume</span>
+      <span>P: Pause</span>
+      <span>R: Restart</span>
+    </footer>
+  </main>
+
+  <script src="game.js"></script>
+</body>
+</html>
